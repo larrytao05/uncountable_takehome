@@ -12,7 +12,6 @@ export default function RelationshipExplorer() {
 
   return (
     <div className="relationship-page">
-      <h1>Relationships</h1>
       <div className="relationship-layout">
         <Scatterplot experiments={experiments} selectedId={selectedId} onSelect={setSelectedId} />
         <RunInspector

@@ -13,7 +13,7 @@ function renderPage(path: string) {
 
 it('opens the relationship explorer with its navigation link selected', () => {
   const html = renderPage('/')
-  expect(html).toContain('<h1>Relationships</h1>')
+  expect(html).toContain('aria-label="Experiment relationships"')
   expect(html).toContain('aria-current="page"')
 })
 

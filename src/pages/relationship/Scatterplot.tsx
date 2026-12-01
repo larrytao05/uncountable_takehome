@@ -1,5 +1,6 @@
-import type { Experiment } from '../../data/experiments'
+import { inputNames, outputNames, type Experiment } from '../../data/experiments'
 import { pearsonCorrelation } from './correlation'
+import { useState } from 'react'
 
 type Props = {
   experiments: Experiment[]
@@ -12,8 +13,13 @@ const height = 370
 const plot = { left: 56, right: 650, top: 45, bottom: 295 }
 
 function getTicks(values: number[]) {
-  const min = Math.min(...values)
-  const max = Math.max(...values)
+  let min = Math.min(...values)
+  let max = Math.max(...values)
+  if (min === max) {
+    const padding = Math.abs(min) * 0.05 || 1
+    min -= padding
+    max += padding
+  }
   const roughStep = (max - min) / 4
   const magnitude = 10 ** Math.floor(Math.log10(roughStep || 1))
   const normalized = roughStep / magnitude
@@ -28,10 +34,12 @@ function formatTick(value: number) {
 }
 
 export default function Scatterplot({ experiments, selectedId, onSelect }: Props) {
+  const [xAxis, setXAxis] = useState('Silica Filler 2')
+  const [yAxis, setYAxis] = useState('Tensile Strength')
   const points = experiments.map((experiment) => ({
     experiment,
-    x: experiment.inputs['Silica Filler 2'],
-    y: experiment.outputs['Tensile Strength'],
+    x: experiment.inputs[xAxis] ?? experiment.outputs[xAxis],
+    y: experiment.inputs[yAxis] ?? experiment.outputs[yAxis],
   }))
   const xTicks = getTicks(points.map(({ x }) => x))
   const yTicks = getTicks(points.map(({ y }) => y))
@@ -47,12 +55,18 @@ export default function Scatterplot({ experiments, selectedId, onSelect }: Props
   return (
     <section className="relationship-panel" aria-label="Experiment relationships">
       <div className="relationship-axes">
-        <div><span>Horizontal axis</span><strong>Silica Filler 2</strong></div>
-        <div><span>Vertical axis</span><strong>Tensile Strength</strong></div>
+        <label>Horizontal axis<select aria-label="Horizontal axis" value={xAxis} onChange={(event) => setXAxis(event.target.value)}>
+          <optgroup label="Inputs">{inputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
+          <optgroup label="Outputs">{outputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
+        </select></label>
+        <label>Vertical axis<select aria-label="Vertical axis" value={yAxis} onChange={(event) => setYAxis(event.target.value)}>
+          <optgroup label="Inputs">{inputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
+          <optgroup label="Outputs">{outputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
+        </select></label>
       </div>
       <p className="relationship-cue">Select a point to inspect its experiment</p>
       <svg className="relationship-chart" viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Experiment scatterplot">
-        <text x="15" y="22" className="chart-axis-title">Tensile Strength</text>
+        <text x="15" y="22" className="chart-axis-title">{yAxis}</text>
         {yTicks.map((tick) => {
           const y = yPosition(tick)
           return <g key={`y-${tick}`}><path d={`M${plot.left} ${y}H${plot.right}`} className="chart-grid" /><text x="40" y={y + 4} textAnchor="end" className="chart-tick">{formatTick(tick)}</text></g>
@@ -78,11 +92,12 @@ export default function Scatterplot({ experiments, selectedId, onSelect }: Props
             ><title>{experiment.id}</title></circle>
           </g>
         })}
-        <text x={(plot.left + plot.right) / 2} y="351" textAnchor="middle" className="chart-axis-title">Silica Filler 2</text>
+        <text x={(plot.left + plot.right) / 2} y="351" textAnchor="middle" className="chart-axis-title">{xAxis}</text>
       </svg>
       <div className="relationship-plot-footer">
         <span><span className="relationship-legend-dot">●</span> Experiment　<span className="relationship-legend-selected">◉</span> Selected</span>
-        <span>Pearson r　<b>{correlation >= 0 ? '+' : ''}{correlation.toFixed(2)}</b></span>
+        <span aria-label="Selected point coordinates">Selected point: {selected ? `${selected.x}, ${selected.y}` : '—'}</span>
+        <span>Pearson r　<b>{Number.isFinite(correlation) ? `${correlation >= 0 ? '+' : ''}${correlation.toFixed(2)}` : 'Unavailable'}</b></span>
       </div>
       {selected && <span className="relationship-sr-only" aria-live="polite">Selected {selected.experiment.id}</span>}
     </section>

@@ -13,7 +13,7 @@ function inspector(page) {
 
 async function openExplorer(page) {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Relationships' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Experiment relationships' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Experiment scatterplot' }).getByRole('button')).toHaveCount(25)
   await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
 }
@@ -46,7 +46,7 @@ test('navigation recovers from an unknown page', async ({ page }, testInfo) => {
   await page.goto('/unknown')
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   await page.getByRole('link', { name: 'Return to explorer' }).click()
-  await expect(page.getByRole('heading', { name: 'Relationships' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Experiment relationships' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Views' })
   await nav.getByRole('link', { name: 'Relationships' }).click()
   await expect(nav.getByRole('link', { name: 'Relationships' })).toHaveAttribute('aria-current', 'page')
@@ -70,13 +70,38 @@ test('plot selection follows clicks and keyboard activation', async ({ page }, t
   await capture(page, testInfo, 'point-selected')
 })
 
+test('axis selectors redraw the plot and preserve the selected experiment', async ({ page }, testInfo) => {
+  await openExplorer(page)
+  const horizontal = page.getByRole('combobox', { name: 'Horizontal axis' })
+  const vertical = page.getByRole('combobox', { name: 'Vertical axis' })
+  const coordinates = page.getByLabel('Selected point coordinates')
+  const initialCoordinates = await coordinates.textContent()
+
+  await horizontal.selectOption({ label: 'Oven Temperature' })
+  await vertical.selectOption({ label: 'Cure Time' })
+
+  await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
+  const axisTitles = page.locator('.chart-axis-title')
+  await expect(axisTitles.first()).toHaveText('Cure Time')
+  await expect(axisTitles.last()).toHaveText('Oven Temperature')
+  await expect(coordinates).toHaveText('Selected point: 350, 3.05')
+  await expect(coordinates).not.toHaveText(initialCoordinates)
+  await expect(inspector(page).getByText(initialRun, { exact: true })).toBeVisible()
+
+  await horizontal.selectOption({ label: 'Silica Filler 2' })
+  await vertical.selectOption({ label: 'Tensile Strength' })
+  await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
+  await expect(coordinates).toHaveText('Selected point: 0, 13.9')
+  await capture(page, testInfo, 'axes-restored')
+})
+
 test('lookup clears abandoned text and keeps the selected run', async ({ page }, testInfo) => {
   await openExplorer(page)
   const lookup = page.getByRole('combobox', { name: 'Find an experiment' })
   await lookup.fill('EXP_56')
   await lookup.press('ControlOrMeta+A')
   await lookup.press('Backspace')
-  await page.getByRole('heading', { name: 'Relationships' }).click()
+  await page.getByRole('region', { name: 'Experiment relationships' }).click()
   await expect(lookup).toHaveValue('')
   await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
 
