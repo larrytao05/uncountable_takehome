@@ -1,10 +1,10 @@
-import experiments from '../../UncountableFrontEndDataset.json'
+import { experiments } from '../data/experiments'
 
 export default function RelationshipExplorer() {
   return (
     <>
       <h1>Relationship explorer</h1>
-      <p>{Object.keys(experiments).length} experiments in the dataset</p>
+      <p>{experiments.length} experiments in the dataset</p>
     </>
   )
 }
