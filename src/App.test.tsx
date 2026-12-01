@@ -1,4 +1,6 @@
+// @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
 import App from './App'
@@ -9,8 +11,29 @@ function renderPage(path: string) {
 
 it('opens the relationship explorer with its navigation link selected', () => {
   const html = renderPage('/')
-  expect(html).toContain('<h1>Relationship explorer</h1>')
+  expect(html).toContain('<h1>Relationships</h1>')
   expect(html).toContain('aria-current="page"')
+})
+
+it('keeps the plotted selection and inspector measurements in sync for pointer and keyboard activation', () => {
+  render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
+  const inspector = screen.getByRole('complementary', { name: 'Selected experiment' })
+
+  fireEvent.click(screen.getByRole('button', { name: '20170104_EXP_56' }))
+  expect(within(inspector).getByText('20170104_EXP_56')).toBeTruthy()
+  expect(within(inspector).getByText('30')).toBeTruthy()
+  expect(within(inspector).getByText('13.7')).toBeTruthy()
+  expect(screen.getByRole('button', { name: '20170104_EXP_56' }).getAttribute('aria-pressed')).toBe('true')
+
+  fireEvent.keyDown(screen.getByRole('button', { name: '20170105_EXP_42' }), { key: 'Enter' })
+  expect(within(inspector).getByText('20170105_EXP_42')).toBeTruthy()
+  expect(within(inspector).getByText('13.9')).toBeTruthy()
+  expect(screen.getByRole('button', { name: '20170105_EXP_42' }).getAttribute('aria-pressed')).toBe('true')
+
+  const nextPoint = screen.getByRole('button', { name: '20170104_EXP_56' })
+  fireEvent.keyDown(nextPoint, { key: ' ' })
+  expect(nextPoint.getAttribute('aria-pressed')).toBe('true')
+  expect(within(inspector).getByText('20170104_EXP_56')).toBeTruthy()
 })
 
 it('offers a route home from an unknown page', () => {
