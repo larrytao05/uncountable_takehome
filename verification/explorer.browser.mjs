@@ -44,7 +44,7 @@ test('doctor opens a fresh explorer with the bundled experiments', async ({ page
 
 test('navigation recovers from an unknown page', async ({ page }, testInfo) => {
   await page.goto('/unknown')
-  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible()
   await page.getByRole('link', { name: 'Return to explorer' }).click()
   await expect(page.getByRole('region', { name: 'Experiment relationships' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Views' })
@@ -74,8 +74,6 @@ test('axis selectors redraw the plot and preserve the selected experiment', asyn
   await openExplorer(page)
   const horizontal = page.getByRole('combobox', { name: 'Horizontal axis' })
   const vertical = page.getByRole('combobox', { name: 'Vertical axis' })
-  const coordinates = page.getByLabel('Selected point coordinates')
-  const initialCoordinates = await coordinates.textContent()
 
   await horizontal.selectOption({ label: 'Oven Temperature' })
   await vertical.selectOption({ label: 'Cure Time' })
@@ -84,14 +82,14 @@ test('axis selectors redraw the plot and preserve the selected experiment', asyn
   const axisTitles = page.locator('.chart-axis-title')
   await expect(axisTitles.first()).toHaveText('Cure Time')
   await expect(axisTitles.last()).toHaveText('Oven Temperature')
-  await expect(coordinates).toHaveText('Selected point: 350, 3.05')
-  await expect(coordinates).not.toHaveText(initialCoordinates)
+  await expect(inspector(page).locator('.relationship-summary')).toContainText('Oven Temperature350')
+  await expect(inspector(page).locator('.relationship-summary')).toContainText('Cure Time3.05')
   await expect(inspector(page).getByText(initialRun, { exact: true })).toBeVisible()
 
   await horizontal.selectOption({ label: 'Silica Filler 2' })
   await vertical.selectOption({ label: 'Tensile Strength' })
   await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
-  await expect(coordinates).toHaveText('Selected point: 0, 13.9')
+  await expect(inspector(page).locator('.relationship-summary')).toContainText('Silica Filler 20')
   await capture(page, testInfo, 'axes-restored')
 })
 
@@ -172,4 +170,37 @@ test.describe('phone viewport', () => {
     await list.getByRole('option', { name: pickedRun, exact: true }).tap()
     await expect(point(page, pickedRun)).toHaveAttribute('aria-pressed', 'true')
   })
+})
+
+
+test('coincident points expose a chooser and hover or focus details', async ({ page }, testInfo) => {
+  await openExplorer(page)
+  await page.getByLabel('Horizontal axis').selectOption('Oven Temperature')
+  await page.getByLabel('Vertical axis').selectOption('Silica Filler 2')
+  const target = point(page, '20170117_EXP_74')
+  await target.hover()
+  await expect(page.getByRole('status')).toContainText('Oven Temperature: 350')
+  await expect(page.getByRole('status')).toContainText('Silica Filler 2: 0')
+  await target.click()
+  const choices = page.getByRole('group', { name: 'Experiments at this point' })
+  await expect(choices.getByRole('button', { name: initialRun })).toBeVisible()
+  await choices.getByRole('button', { name: '20170117_EXP_74' }).click()
+  await expect(inspector(page)).toContainText('20170117_EXP_74')
+  await capture(page, testInfo, 'coincident-selection')
+})
+
+test('compare selected run and filter differing inputs', async ({ page }, testInfo) => {
+  await openExplorer(page)
+  await inspector(page).getByRole('link', { name: 'Compare with…' }).click()
+  await expect(page.getByLabel('First run')).toHaveValue(initialRun)
+  await expect(page.getByLabel('Second run')).toBeFocused()
+  await page.getByLabel('First run').selectOption('20170112_EXP_14')
+  await page.getByLabel('Second run').selectOption('20170112_EXP_60')
+  await expect(page.getByRole('row', { name: /Cure Time/ })).toContainText('+0.05')
+  await expect(page.getByRole('row', { name: /Elongation/ })).toContainText('-22')
+  const inputs = page.getByRole('heading', { name: 'Inputs', exact: true }).locator('..')
+  const before = await inputs.getByRole('row').count()
+  await page.getByLabel('Show only differing inputs').check()
+  expect(await inputs.getByRole('row').count()).toBeLessThan(before)
+  await capture(page, testInfo, 'compare-filtered')
 })

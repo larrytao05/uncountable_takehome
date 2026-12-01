@@ -1,19 +1,19 @@
 import type { Experiment } from '../../data/experiments'
+import { Link } from 'react-router-dom'
 import ExperimentLookup from './ExperimentLookup'
 
-type Props = { experiment: Experiment | undefined; experimentIds: string[]; onSelect: (id: string) => void }
+type Props = { experiment: Experiment | undefined; experimentIds: string[]; onSelect: (id: string) => void; xAxis: string; yAxis: string }
 
 function Measurement({ name, value }: { name: string; value: number | undefined }) {
   return <div className="relationship-row"><span>{name}</span><b>{value ?? '—'}</b></div>
 }
 
-export default function RunInspector({ experiment, experimentIds, onSelect }: Props) {
+export default function RunInspector({ experiment, experimentIds, onSelect, xAxis, yAxis }: Props) {
   if (!experiment) return null
 
   const inputEntries = Object.entries(experiment.inputs)
   const outputEntries = Object.entries(experiment.outputs)
-  const horizontal = inputEntries.find(([name]) => name === 'Silica Filler 2')
-  const vertical = outputEntries.find(([name]) => name === 'Tensile Strength')
+  const value = (name: string) => experiment.inputs[name] ?? experiment.outputs[name]
 
   return (
     <aside className="relationship-inspector" aria-label="Selected experiment">
@@ -26,13 +26,16 @@ export default function RunInspector({ experiment, experimentIds, onSelect }: Pr
         </div>
       </div>
       <div className="relationship-summary">
-        {horizontal && <Measurement name={horizontal[0]} value={horizontal[1]} />}
-        {vertical && <Measurement name={vertical[0]} value={vertical[1]} />}
+        <Measurement name={xAxis} value={value(xAxis)} />
+        {yAxis !== xAxis && <Measurement name={yAxis} value={value(yAxis)} />}
       </div>
-      <h2 className="relationship-cap">Other measured outputs</h2>
-      {outputEntries.filter(([name]) => name !== vertical?.[0]).map(([name, value]) => <Measurement key={name} name={name} value={value} />)}
-      <h2 className="relationship-cap">Processing condition</h2>
-      {inputEntries.filter(([name]) => name === 'Oven Temperature').map(([name, value]) => <Measurement key={name} name={name} value={value} />)}
+      <Link className="compare-link" to={`/compare?first=${encodeURIComponent(experiment.id)}`}>Compare with…</Link>
+      <h2 className="relationship-cap">Other Measured Outputs</h2>
+      {outputEntries.filter(([name]) => name !== xAxis && name !== yAxis).map(([name, value]) => <Measurement key={name} name={name} value={value} />)}
+      {xAxis !== 'Oven Temperature' && yAxis !== 'Oven Temperature' && <>
+        <h2 className="relationship-cap">Processing Condition</h2>
+        {inputEntries.filter(([name]) => name === 'Oven Temperature').map(([name, value]) => <Measurement key={name} name={name} value={value} />)}
+      </>}
     </aside>
   )
 }

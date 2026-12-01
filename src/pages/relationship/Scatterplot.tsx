@@ -6,6 +6,10 @@ type Props = {
   experiments: Experiment[]
   selectedId: string
   onSelect: (id: string) => void
+  xAxis: string
+  yAxis: string
+  onXAxis: (axis: string) => void
+  onYAxis: (axis: string) => void
 }
 
 const width = 680
@@ -33,9 +37,9 @@ function formatTick(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
 
-export default function Scatterplot({ experiments, selectedId, onSelect }: Props) {
-  const [xAxis, setXAxis] = useState('Silica Filler 2')
-  const [yAxis, setYAxis] = useState('Tensile Strength')
+export default function Scatterplot({ experiments, selectedId, onSelect, xAxis, yAxis, onXAxis, onYAxis }: Props) {
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [choices, setChoices] = useState<string[]>([])
   const points = experiments.map((experiment) => ({
     experiment,
     x: experiment.inputs[xAxis] ?? experiment.outputs[xAxis],
@@ -50,16 +54,17 @@ export default function Scatterplot({ experiments, selectedId, onSelect }: Props
   const xPosition = (value: number) => plot.left + ((value - xMin) / (xMax - xMin)) * (plot.right - plot.left)
   const yPosition = (value: number) => plot.bottom - ((value - yMin) / (yMax - yMin)) * (plot.bottom - plot.top)
   const correlation = pearsonCorrelation(points.map(({ x, y }): [number, number] => [x, y]))
+  const active = points.find(({ experiment }) => experiment.id === activeId)
   const selected = points.find(({ experiment }) => experiment.id === selectedId)
 
   return (
     <section className="relationship-panel" aria-label="Experiment relationships">
       <div className="relationship-axes">
-        <label>Horizontal axis<select aria-label="Horizontal axis" value={xAxis} onChange={(event) => setXAxis(event.target.value)}>
+        <label>Horizontal axis<select aria-label="Horizontal axis" value={xAxis} onChange={(event) => { onXAxis(event.target.value); setChoices([]); setActiveId(null) }}>
           <optgroup label="Inputs">{inputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
           <optgroup label="Outputs">{outputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
         </select></label>
-        <label>Vertical axis<select aria-label="Vertical axis" value={yAxis} onChange={(event) => setYAxis(event.target.value)}>
+        <label>Vertical axis<select aria-label="Vertical axis" value={yAxis} onChange={(event) => { onYAxis(event.target.value); setChoices([]); setActiveId(null) }}>
           <optgroup label="Inputs">{inputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
           <optgroup label="Outputs">{outputNames.map((name) => <option key={name}>{name}</option>)}</optgroup>
         </select></label>
@@ -82,21 +87,32 @@ export default function Scatterplot({ experiments, selectedId, onSelect }: Props
             <circle
               cx={xPosition(x)} cy={yPosition(y)} r="5" className="chart-point"
               role="button" tabIndex={0} aria-label={experiment.id} aria-pressed={selectedPoint}
-              onClick={() => onSelect(experiment.id)}
+              onMouseEnter={() => setActiveId(experiment.id)} onMouseLeave={() => setActiveId(null)}
+              onFocus={() => setActiveId(experiment.id)} onBlur={() => setActiveId(null)}
+              onClick={() => {
+                const matches = points.filter((point) => point.x === x && point.y === y).map((point) => point.experiment.id)
+                if (matches.length > 1) setChoices(matches)
+                else { setChoices([]); onSelect(experiment.id) }
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
                   onSelect(experiment.id)
                 }
               }}
-            ><title>{experiment.id}</title></circle>
+            ><title>{`${experiment.id}: ${xAxis} ${x}, ${yAxis} ${y}`}</title></circle>
           </g>
         })}
         <text x={(plot.left + plot.right) / 2} y="351" textAnchor="middle" className="chart-axis-title">{xAxis}</text>
       </svg>
+      <p className="relationship-point-detail" role="status">{active && `${active.experiment.id} · ${xAxis}: ${active.x} · ${yAxis}: ${active.y}`}</p>
+      {choices.length > 0 && <div className="relationship-choices" role="group" aria-label="Experiments at this point">
+        <span>Choose an experiment at this point:</span>
+        {choices.map((id) => <button key={id} onClick={() => { onSelect(id); setChoices([]) }}>{id}</button>)}
+        <button onClick={() => setChoices([])}>Close</button>
+      </div>}
       <div className="relationship-plot-footer">
         <span><span className="relationship-legend-dot">●</span> Experiment　<span className="relationship-legend-selected">◉</span> Selected</span>
-        <span aria-label="Selected point coordinates">Selected point: {selected ? `${selected.x}, ${selected.y}` : '—'}</span>
         <span>Pearson r　<b>{Number.isFinite(correlation) ? `${correlation >= 0 ? '+' : ''}${correlation.toFixed(2)}` : 'Unavailable'}</b></span>
       </div>
       {selected && <span className="relationship-sr-only" aria-live="polite">Selected {selected.experiment.id}</span>}

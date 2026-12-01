@@ -108,3 +108,24 @@
   .relationship-plot-footer { flex-wrap: wrap; }
   .chart-tick, .chart-axis-title { font-size: 24px; }
 }
+.relationship-point-detail { min-height: 1.4em; margin: 4px 0; color: var(--relationship-ink); font-size: 0.875rem; }
+.relationship-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.875rem; }
+.relationship-choices button { padding: 6px; cursor: pointer; }
+.compare-link { display: inline-flex; align-items: center; margin-top: 16px; padding: 8px 12px; border: 1px solid #bac8be; border-radius: 6px; color: var(--relationship-ink); text-decoration: none; }
+.compare-page h1 { margin-top: 0; }
+.compare-pickers { display: flex; flex-wrap: wrap; gap: 16px; }
+.compare-pickers label { flex: 1 1 240px; color: var(--relationship-muted); font-size: 0.875rem; }
+.compare-pickers select { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px; border: 1px solid #bac8be; border-radius: 5px; background: white; color: var(--relationship-ink); font: inherit; }
+.compare-filter { display: block; margin-top: 24px; }
+.compare-page section { margin-top: 28px; }
+.compare-page section h2 { font-size: 1.15rem; }
+.compare-table-wrap { overflow-x: auto; }
+.compare-page table { width: 100%; border-collapse: collapse; text-align: left; }
+.compare-page th, .compare-page td { padding: 12px; border-bottom: 1px solid var(--relationship-border); }
+.compare-page thead { background: #edf2e9; }
+
+.compare-page caption { padding-bottom: 8px; text-align: left; color: var(--relationship-muted); font-size: .875rem; }
+.compare-page td, .compare-page thead th:not(:first-child) { text-align: right; }
+@media (max-width: 600px) {
+  .compare-page th, .compare-page td { padding: 8px 4px; font-size: .875rem; }
+}

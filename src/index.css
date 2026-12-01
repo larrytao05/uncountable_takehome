@@ -12,7 +12,10 @@ header {
   gap: 1rem 3rem;
   border-bottom: 1px solid #ced7d2;
 }
-nav { display: flex; gap: 1.5rem; }
+nav { display: flex; gap: 4px; }
 a { color: #176354; }
-nav a[aria-current="page"] { text-decoration-thickness: 2px; text-underline-offset: 5px; }
+nav a { padding: 8px 12px; border-radius: 6px; color: #405650; text-decoration: none; }
+nav a:hover, .compare-link:hover { background: #eff3ef; }
+nav a[aria-current="page"] { background: #e4ece6; color: #193c37; font-weight: 600; }
+a:focus-visible { outline: 2px solid #ad471e; outline-offset: 2px; }
 h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.04em; }

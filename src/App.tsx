@@ -9,7 +9,7 @@ export default function App() {
         {pages.map(({ path, Component }) => (
           <Route key={path} path={path} element={<Component />} />
         ))}
-        <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to explorer</Link></>} />
+        <Route path="*" element={<><h1>Page Not Found</h1><Link to="/">Return to explorer</Link></>} />
       </Route>
     </Routes>
   )

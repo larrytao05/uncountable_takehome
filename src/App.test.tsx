@@ -54,5 +54,5 @@ it('selects a run from the lookup and keeps chart selection in sync', () => {
 })
 
 it('offers a route home from an unknown page', () => {
-  expect(renderPage('/missing')).toContain('<h1>Page not found</h1>')
+  expect(renderPage('/missing')).toContain('<h1>Page Not Found</h1>')
 })
