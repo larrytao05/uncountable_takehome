@@ -17,7 +17,7 @@ it('plots every experiment, starts with the requested run selected, and calculat
 
 it('updates all measurement rows from the selected experiment', () => {
   const selected = experiments.find(({ id }) => id === '20170104_EXP_56')!
-  const markup = renderToStaticMarkup(<RunInspector experiment={selected} />)
+  const markup = renderToStaticMarkup(<RunInspector experiment={selected} experimentIds={experiments.map(({ id }) => id)} onSelect={() => {}} />)
 
   expect(markup).toContain('20170104_EXP_56')
   expect(markup).toContain('Silica Filler 2</span><b>30</b>')

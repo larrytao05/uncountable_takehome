@@ -1,12 +1,13 @@
 import type { Experiment } from '../../data/experiments'
+import ExperimentLookup from './ExperimentLookup'
 
-type Props = { experiment: Experiment | undefined }
+type Props = { experiment: Experiment | undefined; experimentIds: string[]; onSelect: (id: string) => void }
 
 function Measurement({ name, value }: { name: string; value: number | undefined }) {
   return <div className="relationship-row"><span>{name}</span><b>{value ?? '—'}</b></div>
 }
 
-export default function RunInspector({ experiment }: Props) {
+export default function RunInspector({ experiment, experimentIds, onSelect }: Props) {
   if (!experiment) return null
 
   const inputEntries = Object.entries(experiment.inputs)
@@ -16,9 +17,13 @@ export default function RunInspector({ experiment }: Props) {
 
   return (
     <aside className="relationship-inspector" aria-label="Selected experiment">
-      <div className="relationship-selection" aria-live="polite">
-        <span className="relationship-selection-ring" />
-        <strong>{experiment.id}</strong>
+      <ExperimentLookup experimentIds={experimentIds} onSelect={onSelect} />
+      <div className="relationship-selection" role="group" aria-label="Current selection" aria-live="polite">
+        <span className="relationship-selection-label">Current selection</span>
+        <div className="relationship-selection-id">
+          <span className="relationship-selection-ring" aria-hidden="true" />
+          <strong>{experiment.id}</strong>
+        </div>
       </div>
       <div className="relationship-summary">
         {horizontal && <Measurement name={horizontal[0]} value={horizontal[1]} />}

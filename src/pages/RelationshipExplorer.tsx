@@ -4,6 +4,7 @@ import RunInspector from './relationship/RunInspector'
 import Scatterplot from './relationship/Scatterplot'
 import './relationship/relationship.css'
 
+const experimentIds = experiments.map(({ id }) => id)
 const initialExperimentId = '20170105_EXP_42'
 
 export default function RelationshipExplorer() {
@@ -11,11 +12,14 @@ export default function RelationshipExplorer() {
 
   return (
     <div className="relationship-page">
-      <p className="relationship-eyebrow">Experiment dataset</p>
       <h1>Relationships</h1>
       <div className="relationship-layout">
         <Scatterplot experiments={experiments} selectedId={selectedId} onSelect={setSelectedId} />
-        <RunInspector experiment={experiments.find(({ id }) => id === selectedId)} />
+        <RunInspector
+          experiment={experiments.find(({ id }) => id === selectedId)}
+          experimentIds={experimentIds}
+          onSelect={setSelectedId}
+        />
       </div>
     </div>
   )
