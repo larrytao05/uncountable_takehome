@@ -1,4 +1,5 @@
-import type { Experiment } from '../../data/experiments'
+import { useState } from 'react'
+import { getExperimentValue, type Experiment } from '../../data/experiments'
 import { Link } from 'react-router-dom'
 import ExperimentLookup from './ExperimentLookup'
 
@@ -9,11 +10,13 @@ function Measurement({ name, value }: { name: string; value: number | undefined 
 }
 
 export default function RunInspector({ experiment, experimentIds, onSelect, xAxis, yAxis }: Props) {
+  const [showZeros, setShowZeros] = useState(false)
   if (!experiment) return null
 
   const inputEntries = Object.entries(experiment.inputs)
   const outputEntries = Object.entries(experiment.outputs)
-  const value = (name: string) => experiment.inputs[name] ?? experiment.outputs[name]
+  const visibleInputs = showZeros ? inputEntries : inputEntries.filter(([, amount]) => amount !== 0)
+  const value = (name: string) => getExperimentValue(experiment, name)
 
   return (
     <aside className="relationship-inspector" aria-label="Selected experiment">
@@ -30,12 +33,16 @@ export default function RunInspector({ experiment, experimentIds, onSelect, xAxi
         {yAxis !== xAxis && <Measurement name={yAxis} value={value(yAxis)} />}
       </div>
       <Link className="compare-link" to={`/compare?first=${encodeURIComponent(experiment.id)}`}>Compare with…</Link>
-      <h2 className="relationship-cap">Other Measured Outputs</h2>
-      {outputEntries.filter(([name]) => name !== xAxis && name !== yAxis).map(([name, value]) => <Measurement key={name} name={name} value={value} />)}
-      {xAxis !== 'Oven Temperature' && yAxis !== 'Oven Temperature' && <>
-        <h2 className="relationship-cap">Processing Condition</h2>
-        {inputEntries.filter(([name]) => name === 'Oven Temperature').map(([name, value]) => <Measurement key={name} name={name} value={value} />)}
-      </>}
+      <h2 className="relationship-cap">Measured Outputs</h2>
+      {outputEntries.map(([name, amount]) => <Measurement key={name} name={name} value={amount} />)}
+      <details className="relationship-inputs">
+        <summary className="relationship-cap">Recipe Inputs ({visibleInputs.length} of {inputEntries.length})</summary>
+        <label className="relationship-toggle">
+          <input type="checkbox" checked={showZeros} onChange={(event) => setShowZeros(event.target.checked)} />
+          Show zero amounts
+        </label>
+        {visibleInputs.map(([name, amount]) => <Measurement key={name} name={name} value={amount} />)}
+      </details>
     </aside>
   )
 }

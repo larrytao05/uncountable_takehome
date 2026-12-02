@@ -12,5 +12,11 @@ export const experiments: Experiment[] = Object.entries(source).map(([id, values
   outputs: values.outputs,
 }))
 
+export const experimentById = new Map(experiments.map((experiment) => [experiment.id, experiment]))
+
+export function getExperimentValue(experiment: Experiment, name: string): number | undefined {
+  return experiment.inputs[name] ?? experiment.outputs[name]
+}
+
 export const inputNames = Object.keys(experiments[0]?.inputs ?? {})
 export const outputNames = Object.keys(experiments[0]?.outputs ?? {})

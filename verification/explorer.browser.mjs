@@ -4,7 +4,7 @@ const initialRun = '20170105_EXP_42'
 const pickedRun = '20170104_EXP_56'
 
 function point(page, id) {
-  return page.getByRole('button', { name: id, exact: true })
+  return page.getByRole('group', { name: 'Experiment scatterplot' }).getByRole('button', { name: id, exact: true })
 }
 
 function inspector(page) {
@@ -13,6 +13,7 @@ function inspector(page) {
 
 async function openExplorer(page) {
   await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Relationships', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Experiment relationships' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Experiment scatterplot' }).getByRole('button')).toHaveCount(25)
   await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
@@ -60,10 +61,10 @@ test('plot selection follows clicks and keyboard activation', async ({ page }, t
   const other = point(page, pickedRun)
   await other.click()
   await expect(other).toHaveAttribute('aria-pressed', 'true')
-  await expect(inspector(page).getByText('13.7', { exact: true })).toBeVisible()
+  await expect(inspector(page).locator('.relationship-summary')).toContainText('13.7')
   await point(page, initialRun).press('Enter')
   await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
-  await expect(inspector(page).getByText('13.9', { exact: true })).toBeVisible()
+  await expect(inspector(page).locator('.relationship-summary')).toContainText('13.9')
   await other.press('Space')
   await expect(other).toHaveAttribute('aria-pressed', 'true')
   await expect(inspector(page).getByText(pickedRun, { exact: true })).toBeVisible()
@@ -75,10 +76,18 @@ test('axis selectors redraw the plot and preserve the selected experiment', asyn
   const horizontal = page.getByRole('combobox', { name: 'Horizontal axis' })
   const vertical = page.getByRole('combobox', { name: 'Vertical axis' })
 
+  const initialBox = await point(page, initialRun).boundingBox()
+  const jan12Box = await point(page, '20170112_EXP_60').boundingBox()
+  expect(initialBox.y).toBeLessThan(jan12Box.y)
+
   await horizontal.selectOption({ label: 'Oven Temperature' })
   await vertical.selectOption({ label: 'Cure Time' })
 
   await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
+  const cureInitialBox = await point(page, initialRun).boundingBox()
+  const cureJan12Box = await point(page, '20170112_EXP_60').boundingBox()
+  expect(cureJan12Box.y).toBeLessThan(cureInitialBox.y)
+  expect(cureInitialBox.x).toBeLessThan(cureJan12Box.x)
   const axisTitles = page.locator('.chart-axis-title')
   await expect(axisTitles.first()).toHaveText('Cure Time')
   await expect(axisTitles.last()).toHaveText('Oven Temperature')
@@ -89,6 +98,9 @@ test('axis selectors redraw the plot and preserve the selected experiment', asyn
   await horizontal.selectOption({ label: 'Silica Filler 2' })
   await vertical.selectOption({ label: 'Tensile Strength' })
   await expect(point(page, initialRun)).toHaveAttribute('aria-pressed', 'true')
+  const restoredInitialBox = await point(page, initialRun).boundingBox()
+  const restoredJan12Box = await point(page, '20170112_EXP_60').boundingBox()
+  expect(restoredInitialBox.y).toBeLessThan(restoredJan12Box.y)
   await expect(inspector(page).locator('.relationship-summary')).toContainText('Silica Filler 20')
   await capture(page, testInfo, 'axes-restored')
 })
@@ -138,7 +150,7 @@ test('lookup distinguishes repeated IDs and selects by keyboard or pointer', asy
   await capture(page, testInfo, 'keyboard-search-results')
   await lookup.press('Enter')
   await expect(point(page, pickedRun)).toHaveAttribute('aria-pressed', 'true')
-  await expect(inspector(page).getByText('13.7', { exact: true })).toBeVisible()
+  await expect(inspector(page).locator('.relationship-summary')).toContainText('13.7')
   await expect(lookup).toHaveValue('')
   await expect(page.getByRole('listbox')).toBeHidden()
 
@@ -170,6 +182,38 @@ test.describe('phone viewport', () => {
     await list.getByRole('option', { name: pickedRun, exact: true }).tap()
     await expect(point(page, pickedRun)).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('tapping an occluded point at phone width offers the overlapping runs', async ({ page }) => {
+    await openExplorer(page)
+    const box = await point(page, '20170108_EXP_38').boundingBox()
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    const choices = page.getByRole('group', { name: 'Experiments at this point' })
+    await expect(choices.getByRole('button', { name: '20170108_EXP_38' })).toBeVisible()
+    await expect(choices.getByRole('button', { name: '20170117_EXP_74' })).toBeVisible()
+    await choices.getByRole('button', { name: '20170108_EXP_38' }).tap()
+    await expect(inspector(page)).toContainText('20170108_EXP_38')
+  })
+
+  test('recipe inputs expand and toggle zeros without horizontal overflow at phone width', async ({ page }) => {
+    await openExplorer(page)
+    await expect(inspector(page).getByRole('heading', { name: 'Measured Outputs' })).toBeVisible()
+    await inspector(page).getByText(/Recipe Inputs/).click()
+    await expect(inspector(page).getByText('Oven Temperature')).toBeVisible()
+    await expect(inspector(page).getByText('Silica Filler 2', { exact: true })).toHaveCount(1)
+    await inspector(page).getByLabel('Show zero amounts').check()
+    await expect(inspector(page).getByText('Silica Filler 2', { exact: true })).toHaveCount(2)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  })
+
+  test('compare shows outputs first with dated headers and no page overflow at phone width', async ({ page }) => {
+    await page.goto('/compare?first=20170112_EXP_14&second=20170112_EXP_60')
+    const outputsBox = await page.getByRole('heading', { name: 'Outputs', exact: true }).boundingBox()
+    const inputsBox = await page.getByRole('heading', { name: 'Inputs', exact: true }).boundingBox()
+    expect(outputsBox.y).toBeLessThan(inputsBox.y)
+    await expect(page.getByRole('columnheader', { name: '20170112_EXP_14' }).first()).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: '20170112_EXP_60' }).first()).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  })
 })
 
 
@@ -186,7 +230,38 @@ test('coincident points expose a chooser and hover or focus details', async ({ p
   await expect(choices.getByRole('button', { name: initialRun })).toBeVisible()
   await choices.getByRole('button', { name: '20170117_EXP_74' }).click()
   await expect(inspector(page)).toContainText('20170117_EXP_74')
+  await expect(choices).toBeHidden()
+
+  await target.click()
+  await expect(choices).toBeVisible()
+  await point(page, '20170104_EXP_46').focus()
+  await point(page, '20170117_EXP_74').hover()
+  await expect(page.getByRole('status')).toContainText('20170117_EXP_74')
+  await page.mouse.move(5, 5)
+  await expect(page.getByRole('status')).toContainText('20170104_EXP_46')
+  await point(page, '20170104_EXP_46').press('Enter')
+  await expect(choices).toBeHidden()
+  await expect(inspector(page)).toContainText('20170104_EXP_46')
   await capture(page, testInfo, 'coincident-selection')
+})
+
+test('visually overlapping points and single-tab plot navigation work on desktop', async ({ page }) => {
+  await openExplorer(page)
+  const box = await point(page, '20170108_EXP_38').boundingBox()
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  const choices = page.getByRole('group', { name: 'Experiments at this point' })
+  await expect(choices.getByRole('button', { name: '20170108_EXP_38' })).toBeVisible()
+  await expect(choices.getByRole('button', { name: '20170117_EXP_74' })).toBeVisible()
+  await choices.getByRole('button', { name: '20170108_EXP_38' }).click()
+  await expect(inspector(page)).toContainText('20170108_EXP_38')
+
+  await page.getByRole('combobox', { name: 'Vertical axis' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(point(page, '20170108_EXP_38')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(point(page, '20170108_EXP_38')).not.toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('combobox', { name: 'Find an experiment' })).toBeFocused()
 })
 
 test('compare selected run and filter differing inputs', async ({ page }, testInfo) => {
@@ -198,9 +273,50 @@ test('compare selected run and filter differing inputs', async ({ page }, testIn
   await page.getByLabel('Second run').selectOption('20170112_EXP_60')
   await expect(page.getByRole('row', { name: /Cure Time/ })).toContainText('+0.05')
   await expect(page.getByRole('row', { name: /Elongation/ })).toContainText('-22')
-  const inputs = page.getByRole('heading', { name: 'Inputs', exact: true }).locator('..')
-  const before = await inputs.getByRole('row').count()
+  const outputsHeading = page.getByRole('heading', { name: 'Outputs', exact: true })
+  const inputsHeading = page.getByRole('heading', { name: 'Inputs', exact: true })
+  expect((await outputsHeading.boundingBox()).y).toBeLessThan((await inputsHeading.boundingBox()).y)
+  await expect(page.getByRole('columnheader', { name: '20170112_EXP_14' }).first()).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: '20170112_EXP_60' }).first()).toBeVisible()
+  const outputs = outputsHeading.locator('..')
+  const inputs = inputsHeading.locator('..')
+  await expect(outputs.locator('tbody tr')).toHaveCount(5)
+  await expect(inputs.locator('tbody tr')).toHaveCount(19)
   await page.getByLabel('Show only differing inputs').check()
-  expect(await inputs.getByRole('row').count()).toBeLessThan(before)
+  await expect(inputs.locator('tbody tr')).toHaveCount(9)
+  await expect(inputs.getByRole('row', { name: /Polymer 2/ })).toContainText('-30.4')
+  await expect(inputs.getByRole('row', { name: /Polymer 1/ })).toHaveCount(0)
+  await expect(outputs.locator('tbody tr')).toHaveCount(5)
   await capture(page, testInfo, 'compare-filtered')
+
+  await page.getByLabel('Show only differing inputs').uncheck()
+  await expect(inputs.locator('tbody tr')).toHaveCount(19)
+  await page.getByLabel('Second run').selectOption('20170112_EXP_14')
+  await page.getByLabel('Show only differing inputs').check()
+  await expect(inputs.locator('tbody tr')).toHaveCount(0)
+  await expect(page.getByText('No differences in inputs.')).toBeVisible()
+  await expect(outputs.locator('tbody tr')).toHaveCount(5)
+})
+
+test('browser Back preserves explorer investigation and Compare reload keeps edited runs', async ({ page }) => {
+  await openExplorer(page)
+  await page.getByRole('combobox', { name: 'Horizontal axis' }).selectOption({ label: 'Oven Temperature' })
+  await page.getByRole('combobox', { name: 'Vertical axis' }).selectOption({ label: 'Cure Time' })
+  await point(page, pickedRun).click()
+  await expect(point(page, pickedRun)).toHaveAttribute('aria-pressed', 'true')
+
+  await inspector(page).getByRole('link', { name: 'Compare with…' }).click()
+  await expect(page.getByLabel('First run')).toHaveValue(pickedRun)
+  await page.getByLabel('First run').selectOption('20170112_EXP_14')
+  await page.getByLabel('Second run').selectOption('20170112_EXP_60')
+
+  await page.reload()
+  await expect(page.getByLabel('First run')).toHaveValue('20170112_EXP_14')
+  await expect(page.getByLabel('Second run')).toHaveValue('20170112_EXP_60')
+
+  await page.goBack()
+  await expect(page.getByRole('combobox', { name: 'Horizontal axis' })).toHaveValue('Oven Temperature')
+  await expect(page.getByRole('combobox', { name: 'Vertical axis' })).toHaveValue('Cure Time')
+  await expect(point(page, pickedRun)).toHaveAttribute('aria-pressed', 'true')
+  await expect(inspector(page)).toContainText(pickedRun)
 })
